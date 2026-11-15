@@ -17,9 +17,46 @@ Embedding a genre object inside each book (as you might do in a document databas
 
 ## How to run
 
+From the `api` directory:
+
 ```bash
 pnpm install
 pnpm prisma migrate dev
 pnpm prisma db seed
 pnpm start:dev
+```
+
+Copy `api/.env.example` to `api/.env` and set `DATABASE_URL` and a strong
+`JWT_SECRET` before starting the app.
+
+## API
+
+| Method | Endpoint              | Access                 |
+| ------ | --------------------- | ---------------------- |
+| POST   | `/auth/register`      | Public                 |
+| POST   | `/auth/login`         | Public, rate-limited   |
+| GET    | `/users/profile`      | Authenticated          |
+| GET    | `/genres`             | Public                 |
+| GET    | `/genres/:id`         | Public                 |
+| POST   | `/genres`             | Public                 |
+| PATCH  | `/genres/:id`         | Public                 |
+| DELETE | `/genres/:id`         | Public                 |
+| GET    | `/books`              | Public                 |
+| GET    | `/books/:id`          | Public                 |
+| POST   | `/books`              | `LIBRARIAN` JWT        |
+| PATCH  | `/books/:id`          | `LIBRARIAN` JWT        |
+| DELETE | `/books/:id`          | `LIBRARIAN` JWT        |
+
+`GET /books` supports `genreId`, `search` (title or author), `page`, and
+`limit` query parameters. Login is limited to 5 requests per minute.
+
+### Seeded accounts
+
+- Librarian: `librarian@library.test` / `Librarian123!`
+- Patron: `patron@library.test` / `Patron123!`
+
+### Postman
+
+Import `docs/postman_collection.json`. Run the Auth folder first so the
+librarian token is saved for the protected book routes.
 
