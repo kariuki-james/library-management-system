@@ -1,35 +1,29 @@
-import { PrismaClient } from '@prisma/client';
+import { Genre, PrismaClient } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
+const BCRYPT_SALT_ROUNDS = 10;
+
 async function main() {
-  const genres = await Promise.all([
-    prisma.genre.upsert({
-      where: { name: 'Kenyan Classics' },
-      update: {},
-      create: { name: 'Kenyan Classics' },
-    }),
-    prisma.genre.upsert({
-      where: { name: 'African Literature' },
-      update: {},
-      create: { name: 'African Literature' },
-    }),
-    prisma.genre.upsert({
-      where: { name: 'Kenyan Set Books' },
-      update: {},
-      create: { name: 'Kenyan Set Books' },
-    }),
-    prisma.genre.upsert({
-      where: { name: 'Popular Fiction' },
-      update: {},
-      create: { name: 'Popular Fiction' },
-    }),
-    prisma.genre.upsert({
-      where: { name: 'Non-Fiction' },
-      update: {},
-      create: { name: 'Non-Fiction' },
-    }),
-  ]);
+  const genreNames = [
+    'Kenyan Classics',
+    'African Literature',
+    'Kenyan Set Books',
+    'Popular Fiction',
+    'Non-Fiction',
+  ];
+
+  const genres: Genre[] = [];
+  for (const name of genreNames) {
+    genres.push(
+      await prisma.genre.upsert({
+        where: { name },
+        update: {},
+        create: { name },
+      }),
+    );
+  }
 
   const genreId = (name: string) =>
     genres.find((genre) => genre.name === name)!.id;
@@ -142,10 +136,49 @@ async function main() {
   ];
 
   for (const book of books) {
-    await prisma.book.create({ data: book });
+    const existing = await prisma.book.findFirst({
+      where: { title: book.title, author: book.author },
+    });
+
+    if (!existing) {
+      await prisma.book.create({ data: book });
+    }
   }
 
-  console.log('Seed completed: 5 genres and 20 books inserted.');
+  const [librarianPassword, patronPassword] = await Promise.all([
+    bcrypt.hash('Librarian123!', BCRYPT_SALT_ROUNDS),
+    bcrypt.hash('Patron123!', BCRYPT_SALT_ROUNDS),
+  ]);
+
+  await prisma.user.upsert({
+    where: { email: 'librarian@library.test' },
+    update: {
+      password: librarianPassword,
+      name: 'Librarian',
+      role: 'LIBRARIAN',
+    },
+    create: {
+      email: 'librarian@library.test',
+      password: librarianPassword,
+      name: 'Librarian',
+      role: 'LIBRARIAN',
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: 'patron@library.test' },
+    update: { password: patronPassword, name: 'Patron', role: 'PATRON' },
+    create: {
+      email: 'patron@library.test',
+      password: patronPassword,
+      name: 'Patron',
+      role: 'PATRON',
+    },
+  });
+
+  console.log(
+    'Seed completed: 5 genres, 20 books, 1 librarian and 1 patron inserted.',
+  );
 }
 
 main()
