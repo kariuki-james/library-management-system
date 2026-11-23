@@ -1,4 +1,4 @@
-# Library Management System – Data Layer
+# Library Management System
 
 ## Schema Decisions
 
@@ -59,4 +59,25 @@ Copy `api/.env.example` to `api/.env` and set `DATABASE_URL` and a strong
 
 Import `docs/postman_collection.json`. Run the Auth folder first so the
 librarian token is saved for the protected book routes.
+
+---
+
+## Client
+
+The patron-facing catalogue lives in `client/` and is built with React and
+Vite.
+
+From the `client` directory:
+
+```bash
+npm install
+npm run dev
+```
+
+`client/.env` sets `VITE_API_URL=http://localhost:3000`. Start the API first,
+then open the Vite URL (usually `http://localhost:5173`).
+
+The catalogue supports title/author search with debouncing, genre filtering,
+title/author sorting, responsive book cards, detail pages, skeleton loading,
+and error/empty states.
 
