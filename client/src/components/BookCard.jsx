@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom'
+import { useReadingList } from '../context/ReadingListContext.jsx'
 
 function BookCard({ book }) {
+  const { addBook, removeBook, isInReadingList } = useReadingList()
   const genreName = book.genre?.name ?? 'Uncategorised'
   const copies = book.totalCopies ?? 0
   const initial = book.title?.charAt(0)?.toUpperCase() ?? '?'
+  const isSaved = isInReadingList(book.id)
 
   return (
     <article className="book-card">
@@ -20,6 +23,21 @@ function BookCard({ book }) {
         <p className="book-card__meta">
           {copies} {copies === 1 ? 'copy' : 'copies'} in catalogue
         </p>
+
+        <button
+          type="button"
+          className="button button--secondary book-card__save"
+          onClick={() => {
+            if (isSaved) {
+              removeBook(book.id)
+            } else {
+              addBook(book)
+            }
+          }}
+          aria-pressed={isSaved}
+        >
+          {isSaved ? 'Remove from reading list' : 'Add to reading list'}
+        </button>
       </div>
 
       <Link

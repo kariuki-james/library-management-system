@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { API_URL, isAbortError } from '../api.js'
+import { useReadingList } from '../context/ReadingListContext.jsx'
 
 function formatDate(value) {
   if (!value) return 'Not available'
@@ -45,6 +46,7 @@ function BookDetailSkeleton() {
 
 function BookDetail() {
   const { id } = useParams()
+  const { addBook, removeBook, isInReadingList } = useReadingList()
   const [book, setBook] = useState(null)
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
@@ -131,6 +133,7 @@ function BookDetail() {
 
   const genreName = book.genre?.name ?? 'Uncategorised'
   const initial = book.title?.charAt(0)?.toUpperCase() ?? '?'
+  const isSaved = isInReadingList(book.id)
 
   return (
     <article className="book-detail">
@@ -147,6 +150,26 @@ function BookDetail() {
           <p className="eyebrow">{genreName}</p>
           <h1>{book.title}</h1>
           <p className="book-detail__author">by {book.author}</p>
+
+          <div className="book-detail__actions">
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => {
+                if (isSaved) {
+                  removeBook(book.id)
+                } else {
+                  addBook(book)
+                }
+              }}
+              aria-pressed={isSaved}
+            >
+              {isSaved ? 'Remove from reading list' : 'Add to reading list'}
+            </button>
+            <Link className="button button--secondary" to="/reading-list">
+              View reading list
+            </Link>
+          </div>
 
           <dl className="book-meta">
             <div>
