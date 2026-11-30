@@ -176,8 +176,53 @@ async function main() {
     },
   });
 
+  const spaces = [
+    {
+      name: 'Quiet study room',
+      capacity: 4,
+      location: 'First floor',
+      description: 'A silent room for individual study.',
+    },
+    {
+      name: 'Group study room',
+      capacity: 8,
+      location: 'First floor',
+      description: 'A bookable room for group projects and discussions.',
+    },
+    {
+      name: 'Computer lab',
+      capacity: 12,
+      location: 'Second floor',
+      description: 'Workstations with internet access and printing.',
+    },
+    {
+      name: 'Seminar room',
+      capacity: 20,
+      location: 'Second floor',
+      description: 'A presentation space for workshops and classes.',
+    },
+    {
+      name: 'Reading room',
+      capacity: 16,
+      location: 'Ground floor',
+      description: 'A quiet reading area next to the main collection.',
+    },
+  ];
+
+  for (const space of spaces) {
+    await prisma.space.upsert({
+      where: { name: space.name },
+      update: {
+        capacity: space.capacity,
+        location: space.location,
+        description: space.description,
+      },
+      create: space,
+    });
+  }
+
   console.log(
-    'Seed completed: 5 genres, 20 books, 1 librarian and 1 patron inserted.',
+    'Seed completed: 5 genres, 20 books, 5 spaces, 1 librarian and 1 patron inserted.',
   );
 }
 

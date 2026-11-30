@@ -46,6 +46,17 @@ function Navbar() {
             </span>
           </Link>
 
+          {user?.role === 'LIBRARIAN' ? (
+            <>
+              <Link className="header-link" to="/admin/borrow-requests">
+                Borrow requests
+              </Link>
+              <Link className="header-link" to="/admin/bookings">
+                Bookings
+              </Link>
+            </>
+          ) : null}
+
           {token ? (
             <div className="nav-session">
               <span className="nav-user" title={user?.email || 'Signed in'}>

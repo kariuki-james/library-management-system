@@ -1,15 +1,5 @@
-import { useState } from 'react'
-import { getStoredUser } from '../auth.js'
-
-const SPACES = [
-  { id: 'quiet-study-room', name: 'Quiet study room' },
-  { id: 'group-study-room', name: 'Group study room' },
-  { id: 'computer-lab', name: 'Computer lab' },
-  { id: 'seminar-room', name: 'Seminar room' },
-  { id: 'reading-room', name: 'Reading room' },
-]
-
-const BOOKINGS_KEY = 'spaceBookings'
+import { useEffect, useState } from 'react'
+import { apiRequest, isAbortError } from '../api.js'
 
 function todayValue() {
   const now = new Date()
@@ -17,24 +7,51 @@ function todayValue() {
   return local.toISOString().slice(0, 10)
 }
 
-function readBookings() {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(BOOKINGS_KEY) || '[]')
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+function toIsoDateTime(date, time) {
+  const value = new Date(`${date}T${time}:00`)
+  return Number.isNaN(value.getTime()) ? null : value.toISOString()
 }
 
 function SpaceBookingPage() {
+  const [spaces, setSpaces] = useState([])
+  const [spacesStatus, setSpacesStatus] = useState('loading')
+  const [spacesError, setSpacesError] = useState('')
   const [form, setForm] = useState({
-    space: '',
+    spaceId: '',
     date: '',
     startTime: '',
     endTime: '',
   })
   const [error, setError] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadSpaces() {
+      setSpacesStatus('loading')
+      setSpacesError('')
+
+      try {
+        const data = await apiRequest('/bookings/spaces', {
+          signal: controller.signal,
+        })
+        setSpaces(Array.isArray(data) ? data : [])
+        setSpacesStatus('success')
+      } catch (loadError) {
+        if (isAbortError(loadError)) return
+        setSpacesError(
+          loadError.message || 'The list of spaces could not be loaded.',
+        )
+        setSpacesStatus('error')
+      }
+    }
+
+    loadSpaces()
+
+    return () => controller.abort()
+  }, [])
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -43,10 +60,10 @@ function SpaceBookingPage() {
     if (confirmation) setConfirmation('')
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
-    if (!form.space || !form.date || !form.startTime || !form.endTime) {
+    if (!form.spaceId || !form.date || !form.startTime || !form.endTime) {
       setError('Choose a space, date, start time, and end time.')
       return
     }
@@ -61,28 +78,45 @@ function SpaceBookingPage() {
       return
     }
 
-    const space = SPACES.find((option) => option.id === form.space)
-    const booking = {
-      ...form,
-      spaceName: space?.name ?? form.space,
-      requestedAt: new Date().toISOString(),
-      userEmail: getStoredUser()?.email ?? null,
-    }
+    const startTime = toIsoDateTime(form.date, form.startTime)
+    const endTime = toIsoDateTime(form.date, form.endTime)
 
-    try {
-      window.localStorage.setItem(
-        BOOKINGS_KEY,
-        JSON.stringify([...readBookings(), booking]),
-      )
-    } catch {
-      setError('This booking could not be saved. Please try again.')
+    if (!startTime || !endTime) {
+      setError('Enter a valid date and time.')
       return
     }
 
-    setError('')
-    setConfirmation(
-      `${booking.spaceName} is requested for ${booking.date} from ${booking.startTime} to ${booking.endTime}.`,
+    const space = spaces.find(
+      (option) => String(option.id) === String(form.spaceId),
     )
+
+    setSubmitting(true)
+    setError('')
+
+    try {
+      const booking = await apiRequest('/bookings', {
+        method: 'POST',
+        body: JSON.stringify({
+          spaceId: Number(form.spaceId),
+          startTime,
+          endTime,
+        }),
+      })
+
+      setConfirmation(
+        `${booking.space?.name ?? space?.name ?? 'Your space'} is booked for ${form.date} from ${form.startTime} to ${form.endTime}.`,
+      )
+    } catch (submitError) {
+      if (submitError.status === 401) {
+        setError('Your session has expired. Please sign in again.')
+      } else {
+        setError(
+          submitError.message || 'This booking could not be saved. Try again.',
+        )
+      }
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -92,7 +126,7 @@ function SpaceBookingPage() {
         <h1>Book a space</h1>
         <p className="lede">
           Reserve a quiet corner, a group table, or a computer for your next
-          study session.
+          study session. Overlapping bookings are rejected automatically.
         </p>
       </div>
 
@@ -102,19 +136,29 @@ function SpaceBookingPage() {
             <span>Space</span>
             <select
               id="booking-space"
-              name="space"
-              value={form.space}
+              name="spaceId"
+              value={form.spaceId}
               onChange={handleChange}
+              disabled={spacesStatus === 'loading'}
               required
             >
-              <option value="">Select a space</option>
-              {SPACES.map((space) => (
+              <option value="">
+                {spacesStatus === 'loading' ? 'Loading spaces…' : 'Select a space'}
+              </option>
+              {spaces.map((space) => (
                 <option key={space.id} value={space.id}>
                   {space.name}
+                  {space.capacity ? ` · up to ${space.capacity} people` : ''}
                 </option>
               ))}
             </select>
           </label>
+
+          {spacesError ? (
+            <p className="form-error" role="alert">
+              {spacesError}
+            </p>
+          ) : null}
 
           <label className="form-field" htmlFor="booking-date">
             <span>Date</span>
@@ -167,8 +211,12 @@ function SpaceBookingPage() {
             </p>
           ) : null}
 
-          <button className="button" type="submit">
-            Request booking
+          <button
+            className="button"
+            type="submit"
+            disabled={submitting || spacesStatus === 'loading'}
+          >
+            {submitting ? 'Requesting…' : 'Request booking'}
           </button>
         </form>
       </div>

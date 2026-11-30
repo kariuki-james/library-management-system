@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import Navbar from './components/Navbar.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { ReadingListProvider } from './context/ReadingListContext.jsx'
+import AdminBookingsPage from './pages/AdminBookingsPage.jsx'
+import AdminBorrowRequestsPage from './pages/AdminBorrowRequestsPage.jsx'
 import BookDetail from './pages/BookDetail.jsx'
 import BorrowRequestPage from './pages/BorrowRequestPage.jsx'
 import HomePage from './pages/HomePage.jsx'
@@ -48,6 +50,24 @@ function App() {
               element={
                 <ProtectedRoute>
                   <SpaceBookingPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/borrow-requests"
+              element={
+                <ProtectedRoute role="LIBRARIAN">
+                  <AdminBorrowRequestsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/bookings"
+              element={
+                <ProtectedRoute role="LIBRARIAN">
+                  <AdminBookingsPage />
                 </ProtectedRoute>
               }
             />

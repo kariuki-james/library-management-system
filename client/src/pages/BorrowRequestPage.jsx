@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getStoredUser } from '../auth.js'
+import { apiRequest } from '../api.js'
 import { useReadingList } from '../context/ReadingListContext.jsx'
 
 function BorrowRequestPage() {
   const { books, count, clearList } = useReadingList()
   const [submitted, setSubmitted] = useState(null)
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
     if (count === 0) {
@@ -16,35 +17,40 @@ function BorrowRequestPage() {
       return
     }
 
-    const user = getStoredUser()
-    const storageKey = `borrowRequests:${user?.id ?? 'account'}`
-    const request = {
-      books: books.map((book) => ({
-        id: book.id,
-        title: book.title,
-        author: book.author,
-      })),
-      requestedAt: new Date().toISOString(),
-      userEmail: user?.email ?? null,
-    }
+    const bookIds = books
+      .map((book) => Number(book.id))
+      .filter((id) => Number.isInteger(id) && id > 0)
 
-    try {
-      const existing = JSON.parse(
-        window.localStorage.getItem(storageKey) || '[]',
+    if (bookIds.length !== books.length || bookIds.length === 0) {
+      setError(
+        'One or more books in your reading list are no longer available. Refresh the catalogue and try again.',
       )
-      const requests = Array.isArray(existing) ? existing : []
-      window.localStorage.setItem(
-        storageKey,
-        JSON.stringify([...requests, request]),
-      )
-    } catch {
-      setError('This request could not be saved. Please try again.')
       return
     }
 
+    setSubmitting(true)
     setError('')
-    setSubmitted(request)
-    clearList()
+
+    try {
+      const result = await apiRequest('/borrow-requests', {
+        method: 'POST',
+        body: JSON.stringify({ bookIds }),
+      })
+      const requests = Array.isArray(result) ? result : [result]
+
+      setSubmitted(requests)
+      clearList()
+    } catch (submitError) {
+      if (submitError.status === 401) {
+        setError('Your session has expired. Please sign in again.')
+      } else {
+        setError(
+          submitError.message || 'This request could not be submitted.',
+        )
+      }
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (submitted) {
@@ -54,9 +60,9 @@ function BorrowRequestPage() {
           <p className="eyebrow">Request submitted</p>
           <h2>Your books are on their way</h2>
           <p>
-            We received a request for {submitted.books.length}{' '}
-            {submitted.books.length === 1 ? 'book' : 'books'}. A librarian will
-            prepare them for collection.
+            We received a request for {submitted.length}{' '}
+            {submitted.length === 1 ? 'book' : 'books'}. A librarian will review
+            it and prepare the books for collection.
           </p>
           <div className="state-panel__actions">
             <Link className="button" to="/">
@@ -77,8 +83,8 @@ function BorrowRequestPage() {
         <p className="eyebrow">Borrowing</p>
         <h1>Request to borrow</h1>
         <p className="lede">
-          Send your reading list to the library desk. You can keep browsing
-          while your request is reviewed.
+          Send your reading list to the library desk. A librarian will review the
+          request and set a due date when it is approved.
         </p>
       </div>
 
@@ -109,8 +115,8 @@ function BorrowRequestPage() {
               </p>
             ) : null}
 
-            <button className="button" type="submit">
-              Submit borrow request
+            <button className="button" type="submit" disabled={submitting}>
+              {submitting ? 'Submitting…' : 'Submit borrow request'}
             </button>
           </form>
         </div>

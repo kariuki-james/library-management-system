@@ -46,9 +46,40 @@ Copy `api/.env.example` to `api/.env` and set `DATABASE_URL` and a strong
 | POST   | `/books`              | `LIBRARIAN` JWT        |
 | PATCH  | `/books/:id`          | `LIBRARIAN` JWT        |
 | DELETE | `/books/:id`          | `LIBRARIAN` JWT        |
+| POST   | `/borrow-requests`    | Authenticated          |
+| GET    | `/borrow-requests/mine` | Authenticated        |
+| GET    | `/borrow-requests`    | `LIBRARIAN` JWT        |
+| PATCH  | `/borrow-requests/:id` | `LIBRARIAN` JWT       |
+| GET    | `/bookings/spaces`    | Public                 |
+| POST   | `/bookings`           | Authenticated          |
+| GET    | `/bookings/mine`      | Authenticated          |
+| GET    | `/bookings`           | `LIBRARIAN` JWT        |
+| PATCH  | `/bookings/:id`       | `LIBRARIAN` JWT        |
 
 `GET /books` supports `genreId`, `search` (title or author), `page`, and
 `limit` query parameters. Login is limited to 5 requests per minute.
+
+### Borrow requests and fines
+
+`POST /borrow-requests` accepts the reading list as `bookIds` (or a single
+`bookId`) and creates one request per book with status `PENDING`. Librarians
+approve or reject requests through `PATCH /borrow-requests/:id`. Approving a
+request sets a 14-day due date when none is supplied. Marking a request
+`RETURNED` records the return time and calculates `fineAmount` with
+`calculateFine(dueDate, returnDate, ratePerDay)`.
+
+The daily rate defaults to 10 and can be changed with `FINE_RATE_PER_DAY`.
+Every started late day is charged, so an hourly overrun counts as a full day.
+The calculation lives in the pure `src/borrow-requests/fine-calculator.ts`
+module and is covered by Jest.
+
+### Space bookings
+
+`GET /bookings/spaces` lists the seeded rooms. `POST /bookings` accepts
+`spaceId`, `startTime`, and `endTime` (ISO 8601), then checks Prisma for an
+existing non-cancelled booking with overlapping times before creating the
+booking. An overlap returns `409 Conflict`. Librarians can cancel a booking
+through `PATCH /bookings/:id`.
 
 ### Seeded accounts
 
@@ -79,5 +110,15 @@ then open the Vite URL (usually `http://localhost:5173`).
 
 The catalogue supports title/author search with debouncing, genre filtering,
 title/author sorting, responsive book cards, detail pages, skeleton loading,
-and error/empty states.
+and error/empty states. Signed-in patrons submit reading lists to the API and
+book study spaces with server-side overlap protection.
+
+Librarians see two extra routes after signing in:
+
+- `/admin/borrow-requests` – approve or reject requests, mark returns, and see
+  automatic fines.
+- `/admin/bookings` – review every space reservation and cancel bookings.
+
+Both pages call the protected librarian endpoints, and the API still returns
+`403` if a patron tries to access them directly.
 

@@ -22,18 +22,20 @@ Two packages: `api/` (NestJS 12 + Prisma/PostgreSQL) and `client/` (React 19 + V
 - Entry points: `src/main.ts` -> `src/app.module.ts`. Features live in `src/<feature>/` as module/controller/service/DTO; `PrismaModule` is `@Global`, so inject `PrismaService` directly.
 - Auth is JWT bearer with 1-hour expiry. `JwtStrategy` puts `{id,email,role}` on `req.user`.
 - Guards are per-route, not global: protected routes need both `@UseGuards(JwtAuthGuard, RolesGuard)` and `@Roles('LIBRARIAN')`. Registration always creates a `PATRON` because `role` is not in `RegisterDto`.
-- The access model is intentional per the README: genre writes are public, only book writes require a librarian JWT. Do not add guards to genres unless asked.
+- The access model is intentional per the README: genre writes are public, while book writes, borrow-request listing/updates, and booking listing/updates require a librarian JWT. Patrons create borrow requests and bookings with their own JWT. Do not add guards to genres unless asked.
+- Borrow requests are one row per book (`BorrowRequest`), created from `bookIds`/`bookId`. `PATCH /borrow-requests/:id` sets a 14-day due date on approval and uses `calculateFine` plus `FINE_RATE_PER_DAY` (default 10) when the status becomes `RETURNED`.
+- Bookings use `prisma.booking.findFirst` for an overlap check before create and return `409` on conflict. Seeded spaces come from `prisma/seed.ts`.
 - `GET /books` filters by `genreId` and `search` (title/author) and returns `{items,total,page,limit,totalPages}`; `limit` is capped at 100.
 - Services translate Prisma `P2002`/`P2025`/`P2003` into Nest HTTP exceptions locally; there is no global exception filter.
 - DTOs use class-validator with a global `ValidationPipe({whitelist:true})`, so undecorated fields are silently dropped.
-- Schema extras: `Review` has no module/endpoints, `totalCopies` has no loan workflow, and `publishedAt` is not exposed by the book DTOs.
+- Schema extras: `Review` has no module/endpoints, borrowing does not decrement `totalCopies` yet, and `publishedAt` is not exposed by the book DTOs.
 
 ## Client
 
 - React 19 + Vite, JavaScript/JSX (not TypeScript), npm with `package-lock.json`.
 - `npm install`, `npm run dev`, `npm run build`, `npm run lint`.
 - `client/.env` defines `VITE_API_URL` (defaults to `http://localhost:3000` in `src/api.js`); restart Vite after changing it. The API must be running for catalogue data.
-- Routes: `/` is the catalogue with debounced search, genre filter, and client-side title/author sort; `/books/:id` is the detail page.
+- Routes: `/` is the catalogue with debounced search, genre filter, and client-side title/author sort; `/books/:id` is the detail page; `/borrow` and `/spaces` post to the API; `/admin/borrow-requests` and `/admin/bookings` are librarian-only pages guarded by `ProtectedRoute role="LIBRARIAN"`.
 
 ## Toolchain
 
